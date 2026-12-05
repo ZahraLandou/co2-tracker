@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CO₂ and global temperature, 1959 to now</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,600&family=Public+Sans:wght@400;600&display=swap"
+    rel="stylesheet">
+  <style>
+    :root {
+      --bg: #EEF3F4;
+      --card: #F8FBFB;
+      --ink: #10252B;
+      --muted: #4C6168;
+      --rule: #C9D6D9;
+      --co2: #1B5E7B;
+      --temp: #C4501B
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root {
+        --bg: #0E1A1E;
+        --card: #13242A;
+        --ink: #E3EDEF;
+        --muted: #9DB2B8;
+        --rule: #2A3E44;
+        --co2: #6CB8D8;
+        --temp: #F08A55
+      }
+    }
+
+    * {
+      box-sizing: border-box
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 1.125rem/1.6 Newsreader, Georgia, serif
+    }
+
+    main {
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 3rem 1.25rem 4rem
+    }
+
+    h1 {
+      font-size: clamp(2rem, 6vw, 3.1rem);
+      line-height: 1.1;
+      font-weight: 600;
+      margin: 0 0 1rem;
+      letter-spacing: -.01em
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin: 3.5rem 0 .5rem
+    }
+
+    p {
+      margin: .5rem 0;
+      max-width: 40rem
+    }
+
+    .lede {
+      font-size: 1.3rem
+    }
+
+    .meta {
+      font: .85rem/1.5 "Public Sans", system-ui, sans-serif;
+      color: var(--muted)
+    }
+
+    .chart {
+      position: relative;
+      height: 340px;
+      margin-top: 1.25rem;
+      padding: .75rem;
+      background: var(--card);
+      border: 1px solid var(--rule);
+      border-radius: 6px
+    }
+
+    .note {
+      border-left: 3px solid var(--temp);
+      padding-left: 1rem;
+      margin-top: 1.25rem
+    }
+
+    #err {
+      background: var(--card);
+      border: 1px solid var(--temp);
+      padding: 1rem;
+      border-radius: 6px;
+      font: .95rem/1.5 "Public Sans", system-ui, sans-serif
+    }
+
+    footer {
+      margin-top: 3.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--rule)
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Carbon dioxide and global temperature, 1959 to now</h1>
+    <p class="lede" id="lede">Loading the latest measurements…</p>
+
+    <p id="err" hidden>Couldn't load <code>data.json</code>. Put the file next to this page and serve the folder with a
+      local web server (see the README).</p>
+
+    <h2>Both curves climb together</h2>
+    <p>Annual average CO₂ at Mauna Loa, Hawaii, against the global temperature anomaly: how far each year sits from the
+      1951–1980 average.</p>
+    <div class="chart"><canvas id="c1" role="img"
+        aria-label="Line chart of annual CO₂ and global temperature anomaly, both rising since 1959"></canvas></div>
+    <div class="note">
+      <p id="corr"></p>
+      <p>Both series trend upward over time, so a high correlation partly reflects that shared trend. Correlation alone
+        doesn't show cause. The causal case comes from the physics: greenhouse gases absorb the long-wavelength
+        radiation the warmed Earth emits and hold heat in the atmosphere.</p>
+    </div>
+
+    <h2>Why CO₂ rises and falls every year</h2>
+    <p>Each bar shows how far a month typically sits above or below its year's average. Most of the planet's land, and
+      so most of its vegetation, lies in the Northern Hemisphere. Photosynthesis there pulls CO₂ out of the air through
+      summer and respiration returns it through winter. The peak comes in spring, before the new leaves open, and the
+      low comes in early autumn.</p>
+    <div class="chart"><canvas id="c2" role="img"
+        aria-label="Bar chart of the average monthly deviation of CO₂ from the annual mean, peaking in May and lowest in September"></canvas>
+    </div>
+
+    <footer class="meta">
+      <p id="updated"></p>
+      <p>Sources: NOAA Global Monitoring Laboratory (Mauna Loa monthly CO₂) and NASA GISS Surface Temperature Analysis,
+        GISTEMP v4. Refreshed monthly by an AWS Lambda function.</p>
+    </footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+    const $ = id => document.getElementById(id);
+
+    fetch("data.json")
+      .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(render)
+      .catch(() => { $("err").hidden = false; $("lede").textContent = ""; });
+
+    function render(d) {
+      const first = d.annual[0], last = d.annual[d.annual.length - 1];
+      const [y, m] = d.latest_co2.month.split("-").map(Number);
+      const monthName = new Date(y, m - 1).toLocaleString("en", { month: "long", year: "numeric" });
+
+      $("lede").textContent =
+        `In ${monthName}, air at Mauna Loa held ${d.latest_co2.ppm.toFixed(1)} ppm of CO₂, ` +
+        `up from ${first[1].toFixed(1)} ppm in ${first[0]}.`;
+      $("corr").textContent =
+        `Correlation between the two annual series: r = ${d.correlation.r.toFixed(2)} ` +
+        `across ${d.correlation.n_years} years (${d.correlation.from}–${d.correlation.to}).`;
+      $("updated").textContent = "Data last refreshed " + new Date(d.updated).toLocaleDateString("en", { dateStyle: "long" }) + ".";
+
+      const co2 = css("--co2"), temp = css("--temp"), muted = css("--muted"), rule = css("--rule");
+      Chart.defaults.font.family = "'Public Sans', system-ui, sans-serif";
+      Chart.defaults.color = muted;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) Chart.defaults.animation = false;
+      const base = { responsive: true, maintainAspectRatio: false };
+
+      new Chart($("c1"), {
+        type: "line",
+        data: {
+          labels: d.annual.map(a => a[0]),
+          datasets: [
+            { label: "CO₂ (ppm)", data: d.annual.map(a => a[1]), borderColor: co2, yAxisID: "y", pointRadius: 0, borderWidth: 2.5 },
+            { label: "Temperature anomaly (°C)", data: d.annual.map(a => a[2]), borderColor: temp, yAxisID: "y1", pointRadius: 0, borderWidth: 2.5 }
+          ]
+        },
+        options: {
+          ...base, interaction: { mode: "index", intersect: false },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } },
+            y: { position: "left", title: { display: true, text: "CO₂ (ppm)", color: co2 }, grid: { color: rule } },
+            y1: { position: "right", title: { display: true, text: "Anomaly (°C)", color: temp }, grid: { drawOnChartArea: false } }
+          }
+        }
+      });
+
+      new Chart($("c2"), {
+        type: "bar",
+        data: {
+          labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+          datasets: [{ label: "Deviation from annual mean (ppm)", data: d.seasonal_cycle_ppm, backgroundColor: co2 }]
+        },
+        options: {
+          ...base, plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false } },
+            y: { title: { display: true, text: "ppm vs. annual mean" }, grid: { color: rule } }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+
+</html>
